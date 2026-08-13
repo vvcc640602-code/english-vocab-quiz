@@ -1,5 +1,23 @@
 const SHEET_NAME = '成績';
 
+const HEADERS = [
+  '送出時間',
+  '測驗版本',
+  '題庫來源',
+  '選擇題數',
+  '填充題數',
+  '限時分鐘',
+  '姓名',
+  '測驗日期',
+  '花費時間',
+  '秒數',
+  '分數',
+  '答對題數',
+  '總題數',
+  '答錯題數',
+  '錯題摘要'
+];
+
 function doGet() {
   return ContentService
     .createTextOutput(JSON.stringify({ ok: true, message: 'Vocabulary quiz receiver is ready.' }))
@@ -13,15 +31,21 @@ function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents || '{}');
     const sheet = getResultSheet_();
+
     sheet.appendRow([
       new Date(),
+      payload.quizVersion || '',
+      payload.vocabSource || '',
+      payload.choiceQuestionCount || 60,
+      payload.fillQuestionCount || 40,
+      payload.timeLimitMinutes || 20,
       payload.name || '',
       payload.quizDate || '',
       payload.durationText || '',
       payload.durationSeconds || 0,
       payload.score || 0,
       payload.correctCount || 0,
-      payload.totalQuestions || 200,
+      payload.totalQuestions || 100,
       payload.wrongCount || 0,
       payload.wrongSummary || ''
     ]);
@@ -46,21 +70,23 @@ function getResultSheet_() {
     sheet = ss.insertSheet(SHEET_NAME);
   }
 
+  ensureHeaders_(sheet);
+  return sheet;
+}
+
+function ensureHeaders_(sheet) {
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow([
-      '送出時間',
-      '姓名',
-      '測驗日期',
-      '花費時間',
-      '秒數',
-      '分數',
-      '答對題數',
-      '總題數',
-      '答錯題數',
-      '錯題摘要'
-    ]);
+    sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
+    return;
   }
 
-  return sheet;
+  const secondHeader = sheet.getRange(1, 2).getValue();
+
+  if (secondHeader !== HEADERS[1]) {
+    sheet.insertColumnsAfter(1, 5);
+  }
+
+  sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  sheet.setFrozenRows(1);
 }

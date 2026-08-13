@@ -5,6 +5,8 @@ const TOTAL_FILL = 40;
 const TOTAL_QUESTIONS = TOTAL_CHOICE + TOTAL_FILL;
 const POINTS_PER_QUESTION = 1;
 const TIME_LIMIT_SECONDS = 20 * 60;
+const QUIZ_VERSION = "2026-08-13";
+const VOCAB_SOURCE = "2000單.docx";
 const HISTORY_KEY = "vocabQuizHistory";
 const ENDPOINT_KEY = "vocabQuizSheetEndpoint";
 const CONFIG_ENDPOINT = window.QUIZ_CONFIG?.sheetEndpoint || "";
@@ -192,6 +194,11 @@ function submitQuiz({ force }) {
 
   quiz.completed = true;
   const record = {
+    quizVersion: QUIZ_VERSION,
+    vocabSource: VOCAB_SOURCE,
+    choiceQuestionCount: TOTAL_CHOICE,
+    fillQuestionCount: TOTAL_FILL,
+    timeLimitMinutes: TIME_LIMIT_SECONDS / 60,
     name: quiz.name,
     quizDate: quiz.quizDate,
     submittedAt: new Date().toISOString(),
@@ -344,9 +351,14 @@ function exportCsv() {
   }
 
   const rows = [
-    ["送出時間", "姓名", "測驗日期", "花費時間", "秒數", "分數", "答對題數", "總題數", "答錯題數", "錯題摘要"],
+    ["送出時間", "測驗版本", "題庫來源", "選擇題數", "填充題數", "限時分鐘", "姓名", "測驗日期", "花費時間", "秒數", "分數", "答對題數", "總題數", "答錯題數", "錯題摘要"],
     ...history.map((item) => [
       item.submittedAt,
+      item.quizVersion || "",
+      item.vocabSource || "",
+      item.choiceQuestionCount || "",
+      item.fillQuestionCount || "",
+      item.timeLimitMinutes || "",
       item.name,
       item.quizDate,
       item.durationText,
