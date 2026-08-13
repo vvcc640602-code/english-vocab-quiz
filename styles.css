@@ -177,6 +177,12 @@ button.secondary:hover {
   margin-top: 28px;
 }
 
+.part-note {
+  color: var(--muted);
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
 .question-list {
   display: grid;
   gap: 12px;

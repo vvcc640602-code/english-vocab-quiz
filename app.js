@@ -1,6 +1,10 @@
-const TOTAL_CHOICE = 100;
-const TOTAL_FILL = 100;
-const POINTS_PER_QUESTION = 0.5;
+const TOTAL_CHOICE = 60;
+const CHOICE_ZH_TO_EN = 30;
+const CHOICE_EN_TO_ZH = 30;
+const TOTAL_FILL = 40;
+const TOTAL_QUESTIONS = TOTAL_CHOICE + TOTAL_FILL;
+const POINTS_PER_QUESTION = 1;
+const TIME_LIMIT_SECONDS = 20 * 60;
 const HISTORY_KEY = "vocabQuizHistory";
 const ENDPOINT_KEY = "vocabQuizSheetEndpoint";
 const CONFIG_ENDPOINT = window.QUIZ_CONFIG?.sheetEndpoint || "";
@@ -16,7 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("sheetEndpoint").value = getSheetEndpoint();
 
   $("startQuizBtn").addEventListener("click", startQuiz);
-  $("submitQuizBtn").addEventListener("click", submitQuiz);
+  $("submitQuizBtn").addEventListener("click", () => submitQuiz({ force: false }));
   $("newQuizBtn").addEventListener("click", resetHome);
   $("historyBtn").addEventListener("click", showHistory);
   $("backHomeBtn").addEventListener("click", resetHome);
@@ -42,19 +46,23 @@ function startQuiz() {
     return;
   }
 
-  const picked = pickBalancedWords(TOTAL_CHOICE + TOTAL_FILL);
-  if (picked.length < TOTAL_CHOICE + TOTAL_FILL) {
-    alert("題庫數量不足，請先增加 vocab-data.js 的單字資料。");
+  const picked = pickBalancedWords(TOTAL_QUESTIONS);
+  if (picked.length < TOTAL_QUESTIONS) {
+    alert("可出題的中文題庫不足 100 題，請先補足 vocab-data.js 的中文解釋。");
     return;
   }
 
   const choiceWords = picked.slice(0, TOTAL_CHOICE);
   const fillWords = picked.slice(TOTAL_CHOICE);
+  const modes = shuffle([
+    ...Array(CHOICE_ZH_TO_EN).fill("zhToEn"),
+    ...Array(CHOICE_EN_TO_ZH).fill("enToZh")
+  ]);
 
   quiz = {
     name,
     quizDate,
-    choiceQuestions: choiceWords.map((entry, index) => makeChoiceQuestion(entry, index + 1)),
+    choiceQuestions: choiceWords.map((entry, index) => makeChoiceQuestion(entry, index + 1, modes[index])),
     fillQuestions: fillWords.map((entry, index) => makeFillQuestion(entry, index + 1)),
     completed: false
   };
@@ -104,9 +112,8 @@ function pickBalancedWords(count) {
   return shuffle(picked);
 }
 
-function makeChoiceQuestion(entry, number) {
-  const mode = Math.random() > 0.5 ? "zhToEn" : "enToZh";
-  const optionPool = window.VOCAB_DATA.filter((item) => item.term !== entry.term);
+function makeChoiceQuestion(entry, number, mode) {
+  const optionPool = window.VOCAB_DATA.filter((item) => item.term !== entry.term && item.zh);
   const distractors = shuffle(optionPool).slice(0, 3);
   const options = shuffle([entry, ...distractors]).map((item) => ({
     term: item.term,
@@ -163,7 +170,7 @@ function renderFillQuestions() {
         <button class="speak-btn" type="button" title="播放單字讀音" data-speak="${escapeAttr(question.entry.term)}">🔊</button>
       </div>
       <div class="fill-row">
-        <input type="text" autocomplete="off" data-answer="${escapeAttr(question.id)}" placeholder="請輸入英文單字">
+        <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-answer="${escapeAttr(question.id)}" placeholder="請輸入英文，大小寫須完全正確">
       </div>
     </article>
   `).join("");
@@ -173,13 +180,13 @@ function renderFillQuestions() {
   });
 }
 
-function submitQuiz() {
+function submitQuiz({ force }) {
   if (!quiz || quiz.completed) return;
 
-  if (!confirm("確定要交卷並計分嗎？")) return;
+  if (!force && !confirm("確定要交卷並計分嗎？")) return;
 
   window.clearInterval(timerId);
-  const durationSeconds = Math.round((Date.now() - startTime) / 1000);
+  const durationSeconds = Math.min(TIME_LIMIT_SECONDS, Math.round((Date.now() - startTime) / 1000));
   const results = gradeQuiz();
   const score = results.correctCount * POINTS_PER_QUESTION;
 
@@ -192,7 +199,7 @@ function submitQuiz() {
     durationText: formatDuration(durationSeconds),
     score,
     correctCount: results.correctCount,
-    totalQuestions: TOTAL_CHOICE + TOTAL_FILL,
+    totalQuestions: TOTAL_QUESTIONS,
     wrongCount: results.wrong.length,
     wrongSummary: results.wrong.map((item) => `${item.part}${item.number}. ${item.prompt} 正解：${item.answer}`).join("；"),
     wrong: results.wrong
@@ -230,7 +237,7 @@ function gradeQuiz() {
   quiz.fillQuestions.forEach((question) => {
     const input = document.querySelector(`[data-answer="${question.id}"]`);
     const userAnswer = input.value;
-    const isCorrect = normalizeAnswer(userAnswer) === normalizeAnswer(question.entry.term);
+    const isCorrect = exactAnswer(userAnswer) === exactAnswer(question.entry.term);
     markQuestion(question.id, isCorrect, question.entry.term);
     input.disabled = true;
     if (isCorrect) {
@@ -385,12 +392,18 @@ function showPanel(panelId) {
 }
 
 function updateTimer() {
-  const seconds = Math.round((Date.now() - startTime) / 1000);
-  $("timer").textContent = formatDuration(seconds);
+  const elapsed = Math.round((Date.now() - startTime) / 1000);
+  const remaining = Math.max(0, TIME_LIMIT_SECONDS - elapsed);
+  $("timer").textContent = `剩餘 ${formatDuration(remaining)}`;
   const answeredChoice = document.querySelectorAll("#choiceQuestions input[type='radio']:checked").length;
   const answeredFill = [...document.querySelectorAll("#fillQuestions input[type='text']")]
     .filter((input) => input.value.trim()).length;
-  $("progressText").textContent = `${answeredChoice + answeredFill} / ${TOTAL_CHOICE + TOTAL_FILL}`;
+  $("progressText").textContent = `${answeredChoice + answeredFill} / ${TOTAL_QUESTIONS}`;
+
+  if (remaining <= 0 && quiz && !quiz.completed) {
+    alert("作答時間已到，系統將自動交卷。");
+    submitQuiz({ force: true });
+  }
 }
 
 function speakWord(word) {
@@ -405,12 +418,8 @@ function speakWord(word) {
   window.speechSynthesis.speak(utterance);
 }
 
-function normalizeAnswer(value) {
-  return String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/[’']/g, "")
-    .replace(/[^a-z]/g, "");
+function exactAnswer(value) {
+  return String(value).trim();
 }
 
 function letterCount(value) {

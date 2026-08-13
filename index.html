@@ -10,7 +10,7 @@
   <header class="topbar">
     <div>
       <h1>國中英語課綱 2000 字線上測驗</h1>
-      <p>第一大題選擇題 100 題，第二大題填充題 100 題，每題 0.5 分。</p>
+      <p>注意單字大小寫，寫錯不計分。選擇題 60 題，填充題 40 題，每題 1 分，限時 20 分鐘。</p>
     </div>
     <button id="settingsBtn" class="icon-button" title="Google Sheets 設定" type="button">⚙</button>
   </header>
@@ -28,10 +28,10 @@
         </label>
       </div>
       <div class="summary-grid">
-        <div><strong>200</strong><span>題目總數</span></div>
+        <div><strong>100</strong><span>題目總數</span></div>
         <div><strong>100</strong><span>滿分</span></div>
-        <div><strong>0.5</strong><span>每題配分</span></div>
-        <div><strong>A-Z</strong><span>字首平均抽題</span></div>
+        <div><strong>1</strong><span>每題配分</span></div>
+        <div><strong>20</strong><span>分鐘限時</span></div>
       </div>
       <div class="actions">
         <button id="startQuizBtn" type="button">開始測驗</button>
@@ -46,18 +46,20 @@
           <span id="activeDate"></span>
         </div>
         <div>
-          <span id="timer">00:00</span>
-          <span id="progressText">0 / 200</span>
+          <span id="timer">剩餘 20:00</span>
+          <span id="progressText">0 / 100</span>
         </div>
       </div>
 
       <section class="part-block">
         <h2>第一大題：選擇題</h2>
+        <p class="part-note">共 60 題，其中 30 題中翻英、30 題英翻中。</p>
         <div id="choiceQuestions" class="question-list"></div>
       </section>
 
       <section class="part-block">
         <h2>第二大題：填充題</h2>
+        <p class="part-note">共 40 題。請依中文提示寫出英文，大小寫必須完全正確。</p>
         <div id="fillQuestions" class="question-list"></div>
       </section>
 
